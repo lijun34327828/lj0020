@@ -7,6 +7,7 @@ import {
   processFiles,
   getDownloadPath,
   cleanupSession,
+  getFileMetadata,
 } from '../services/fileService.js';
 import { generatePreview } from '../services/ruleService.js';
 import { writeLog } from '../utils/logger.js';
@@ -71,7 +72,7 @@ export async function uploadChunk(req: Request, res: Response) {
 
 export async function preview(req: Request, res: Response) {
   try {
-    const { files, rules } = req.body;
+    const { files, rules, sortBy, sortOrder, formatConvert } = req.body;
 
     if (!files || !rules) {
       return res.status(400).json({ success: false, error: '缺少必要参数' });
@@ -81,7 +82,7 @@ export async function preview(req: Request, res: Response) {
       return res.status(400).json({ success: false, error: `最多只能处理 ${MAX_FILES_PER_SESSION} 个文件` });
     }
 
-    const result = generatePreview(files, rules);
+    const result = generatePreview(files, rules, sortBy, sortOrder, formatConvert);
 
     res.json({
       success: true,
@@ -106,6 +107,7 @@ export async function processRequest(req: Request, res: Response) {
       return res.status(404).json({ success: false, error: '会话不存在或已过期' });
     }
 
+    const metadata = getFileMetadata(sessionId);
     const files = await fs.promises.readdir(sessionDir);
     const fileInfoList = files
       .filter((f) => !f.startsWith('.'))
@@ -113,12 +115,15 @@ export async function processRequest(req: Request, res: Response) {
         const filePath = path.join(sessionDir, f);
         const stats = fs.statSync(filePath);
         const fileId = f.replace(/\.[^.]+$/, '');
+        const fileMeta = metadata[fileId];
+        const originalName = fileMeta?.originalName || f;
+        const uploadTime = fileMeta?.uploadTime || stats.mtimeMs;
         return {
           fileId,
-          originalName: f,
+          originalName,
           size: stats.size,
-          mtime: stats.mtimeMs,
-          ext: getFileExtension(f),
+          uploadTime,
+          ext: getFileExtension(originalName),
         };
       });
 
@@ -126,13 +131,13 @@ export async function processRequest(req: Request, res: Response) {
       return res.status(400).json({ success: false, error: '没有可处理的文件' });
     }
 
-    let sortedFiles = [...fileInfoList];
+    const sortedFiles = [...fileInfoList];
     if (sortBy) {
       const order = sortOrder === 'desc' ? -1 : 1;
       sortedFiles.sort((a, b) => {
         if (sortBy === 'name') return a.originalName.localeCompare(b.originalName) * order;
         if (sortBy === 'size') return (a.size - b.size) * order;
-        if (sortBy === 'date') return (a.mtime - b.mtime) * order;
+        if (sortBy === 'date') return (a.uploadTime - b.uploadTime) * order;
         if (sortBy === 'type') return a.ext.localeCompare(b.ext) * order;
         return 0;
       });

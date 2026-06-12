@@ -3,7 +3,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import archiver from 'archiver';
 import { RenameRule } from '../../shared/types.js';
-import { generateId, getFileExtension, sanitizeFilename } from '../../shared/utils.js';
+import { generateId, getFileExtension, getFileNameWithoutExtension, sanitizeFilename } from '../../shared/utils.js';
 import { applyRenameRules } from './ruleService.js';
 import { writeLog } from '../utils/logger.js';
 
@@ -80,9 +80,35 @@ export async function mergeChunks(
     // ignore
   }
 
+  const sessionDir = path.join(TEMP_DIR, sessionId);
+  const metadataPath = path.join(sessionDir, 'metadata.json');
+  let metadata: Record<string, { originalName: string; uploadTime: number }> = {};
+  if (fs.existsSync(metadataPath)) {
+    try {
+      metadata = JSON.parse(await fs.promises.readFile(metadataPath, 'utf-8'));
+    } catch (e) {
+      // ignore
+    }
+  }
+  metadata[fileId] = { originalName, uploadTime: Date.now() };
+  await fs.promises.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
+
   writeLog(sessionId, 'upload', `文件合并完成: ${originalName}`, { fileId, storedName });
 
   return { storedName, filePath: outputPath };
+}
+
+export function getFileMetadata(sessionId: string): Record<string, { originalName: string; uploadTime: number }> {
+  const sessionDir = path.join(TEMP_DIR, sessionId);
+  const metadataPath = path.join(sessionDir, 'metadata.json');
+  if (fs.existsSync(metadataPath)) {
+    try {
+      return JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
+    } catch (e) {
+      return {};
+    }
+  }
+  return {};
 }
 
 export async function processFiles(
@@ -220,8 +246,4 @@ export async function cleanupSession(sessionId: string): Promise<void> {
   }
 }
 
-function getFileNameWithoutExtension(filename: string): string {
-  const lastDot = filename.lastIndexOf('.');
-  if (lastDot === -1) return filename;
-  return filename.slice(0, lastDot);
-}
+

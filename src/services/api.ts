@@ -52,13 +52,16 @@ export async function uploadChunk(
 }
 
 export async function preview(
-  files: { originalName: string; size: number; type?: string }[],
-  rules: RenameRule[]
+  files: { originalName: string; size: number; type?: string; uploadTime?: number }[],
+  rules: RenameRule[],
+  sortBy?: 'name' | 'size' | 'date' | 'type',
+  sortOrder?: 'asc' | 'desc',
+  formatConvert?: { targetFormat: string; quality?: number }
 ): Promise<PreviewResponse> {
   const res = await fetch(`${API_BASE}/preview`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ files, rules }),
+    body: JSON.stringify({ files, rules, sortBy, sortOrder, formatConvert }),
   });
 
   const data = await res.json();

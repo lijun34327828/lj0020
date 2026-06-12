@@ -8,6 +8,9 @@ export function useRuleEngine() {
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const files = useFileStore((s) => s.files);
   const rules = useFileStore((s) => s.rules);
+  const sortBy = useFileStore((s) => s.sortBy);
+  const sortOrder = useFileStore((s) => s.sortOrder);
+  const formatConvert = useFileStore((s) => s.formatConvert);
   const setPreviewResults = useFileStore((s) => s.setPreviewResults);
   const addError = useFileStore((s) => s.addError);
   const addRule = useFileStore((s) => s.addRule);
@@ -23,8 +26,11 @@ export function useRuleEngine() {
     setIsPreviewLoading(true);
     try {
       const result = await preview(
-        files.map((f) => ({ originalName: f.originalName, size: f.size, type: f.type })),
-        enabledRules
+        files.map((f) => ({ originalName: f.originalName, size: f.size, type: f.type, uploadTime: f.uploadTime })),
+        enabledRules,
+        sortBy || undefined,
+        sortOrder,
+        formatConvert || undefined
       );
       setPreviewResults(result.results);
     } catch (e) {
@@ -32,7 +38,7 @@ export function useRuleEngine() {
     } finally {
       setIsPreviewLoading(false);
     }
-  }, [files, rules, setPreviewResults, addError]);
+  }, [files, rules, sortBy, sortOrder, formatConvert, setPreviewResults, addError]);
 
   useEffect(() => {
     generatePreview();

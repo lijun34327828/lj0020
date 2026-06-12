@@ -98,16 +98,56 @@ export function applyRenameRules(
 }
 
 export function generatePreview(
-  files: { originalName: string; size: number }[],
-  rules: RenameRule[]
+  files: { originalName: string; size: number; type?: string; uploadTime?: number }[],
+  rules: RenameRule[],
+  sortBy?: 'name' | 'size' | 'date' | 'type',
+  sortOrder?: 'asc' | 'desc',
+  formatConvert?: { targetFormat: string; quality?: number }
 ): { results: PreviewResultItem[]; conflicts: string[]; warnings: string[] } {
+  const sortedFiles = [...files];
+
+  if (sortBy) {
+    const order = sortOrder === 'desc' ? -1 : 1;
+    sortedFiles.sort((a, b) => {
+      if (sortBy === 'name') return a.originalName.localeCompare(b.originalName) * order;
+      if (sortBy === 'size') return (a.size - b.size) * order;
+      if (sortBy === 'date') {
+        const timeA = a.uploadTime || 0;
+        const timeB = b.uploadTime || 0;
+        return (timeA - timeB) * order;
+      }
+      if (sortBy === 'type') {
+        const extA = (a.originalName.split('.').pop() || '').toLowerCase();
+        const extB = (b.originalName.split('.').pop() || '').toLowerCase();
+        return extA.localeCompare(extB) * order;
+      }
+      return 0;
+    });
+  }
+
   const results: PreviewResultItem[] = [];
   const allWarnings: string[] = [];
   const newNames: string[] = [];
 
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    const { newName, warning } = applyRenameRules(file.originalName, rules, i, files.length);
+  for (let i = 0; i < sortedFiles.length; i++) {
+    const file = sortedFiles[i];
+    const renameResult = applyRenameRules(file.originalName, rules, i, sortedFiles.length);
+    let newName = renameResult.newName;
+    const warning = renameResult.warning;
+
+    if (formatConvert && formatConvert.targetFormat) {
+      const targetExt = formatConvert.targetFormat.toLowerCase();
+      const srcExt = (file.originalName.split('.').pop() || '').toLowerCase();
+      if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'tiff', 'gif'].includes(srcExt)) {
+        const lastDot = newName.lastIndexOf('.');
+        if (lastDot !== -1) {
+          newName = newName.slice(0, lastDot + 1) + targetExt;
+        } else {
+          newName = newName + '.' + targetExt;
+        }
+      }
+    }
+
     newNames.push(newName);
     if (warning) {
       allWarnings.push(warning);
@@ -116,8 +156,8 @@ export function generatePreview(
 
   const deduplicatedNames = handleDuplicateFilenames(newNames);
 
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
+  for (let i = 0; i < sortedFiles.length; i++) {
+    const file = sortedFiles[i];
     const originalNewName = newNames[i];
     const finalNewName = deduplicatedNames[i];
     const conflict = originalNewName !== finalNewName;

@@ -58,8 +58,11 @@ export interface PreviewResultItem {
 }
 
 export interface PreviewRequest {
-  files: { originalName: string; size: number; type?: string }[];
+  files: { originalName: string; size: number; type?: string; uploadTime?: number }[];
   rules: RenameRule[];
+  sortBy?: 'name' | 'size' | 'date' | 'type';
+  sortOrder?: 'asc' | 'desc';
+  formatConvert?: { targetFormat: string; quality?: number };
 }
 
 export interface PreviewResponse {

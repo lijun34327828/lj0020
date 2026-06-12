@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   File,
   FileImage,
@@ -31,9 +31,13 @@ export function FileList() {
   const selectAll = useFileStore((s) => s.selectAll);
   const selectNone = useFileStore((s) => s.selectNone);
   const previewResults = useFileStore((s) => s.previewResults);
+  const storeSortBy = useFileStore((s) => s.sortBy);
+  const storeSortOrder = useFileStore((s) => s.sortOrder);
+  const setSortBy = useFileStore((s) => s.setSortBy);
+  const setSortOrder = useFileStore((s) => s.setSortOrder);
 
-  const [sortField, setSortField] = useState<SortField>('date');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const sortField: SortField = storeSortBy || 'date';
+  const sortOrder = storeSortBy ? storeSortOrder : 'desc';
 
   const getFileIcon = (file: FileItem) => {
     const ext = file.originalName.split('.').pop()?.toLowerCase();
@@ -109,7 +113,7 @@ export function FileList() {
     if (sortField === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
-      setSortField(field);
+      setSortBy(field);
       setSortOrder('asc');
     }
   };
