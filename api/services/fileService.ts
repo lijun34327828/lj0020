@@ -114,12 +114,25 @@ export async function processFiles(
 
   archive.pipe(output);
 
+  const streamDone = new Promise<void>((resolve, reject) => {
+    output.on('close', () => resolve());
+    output.on('finish', () => resolve());
+    output.on('error', (err) => reject(err));
+    archive.on('error', (err) => reject(err));
+  });
+
+  let archivedCount = 0;
+
   for (let i = 0; i < sortedFiles.length; i++) {
     const file = sortedFiles[i];
     const ext = getFileExtension(file.originalName);
     const srcPath = path.join(originalDir, `${file.fileId}.${ext || 'bin'}`);
 
     if (!fs.existsSync(srcPath)) {
+      writeLog(sessionId, 'warning', `处理时跳过不存在的源文件: ${file.originalName}`, {
+        fileId: file.fileId,
+        expectedPath: srcPath,
+      });
       continue;
     }
 
@@ -161,19 +174,22 @@ export async function processFiles(
     }
 
     archive.file(finalPath, { name: finalName });
+    archivedCount++;
   }
 
   await archive.finalize();
+  await streamDone;
 
-  writeLog(sessionId, 'process', `处理完成，共 ${files.length} 个文件`, {
+  writeLog(sessionId, 'process', `处理完成，共 ${archivedCount}/${files.length} 个文件`, {
     downloadId,
     zipPath,
+    archivedCount,
   });
 
   return {
     downloadId,
     downloadPath: zipPath,
-    totalFiles: files.length,
+    totalFiles: archivedCount,
   };
 }
 

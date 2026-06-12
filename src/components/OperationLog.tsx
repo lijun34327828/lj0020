@@ -18,6 +18,8 @@ export function OperationLog() {
         return <Download className="w-3 h-3" />;
       case 'error':
         return <AlertCircle className="w-3 h-3" />;
+      case 'warning':
+        return <AlertCircle className="w-3 h-3" />;
       default:
         return <ScrollText className="w-3 h-3" />;
     }
@@ -33,6 +35,8 @@ export function OperationLog() {
         return 'text-green-400 bg-green-500/20';
       case 'error':
         return 'text-red-400 bg-red-500/20';
+      case 'warning':
+        return 'text-yellow-400 bg-yellow-500/20';
       default:
         return 'text-slate-400 bg-slate-500/20';
     }

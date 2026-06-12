@@ -94,7 +94,7 @@ export interface SessionStatus {
 
 export interface OperationLog {
   timestamp: number;
-  type: 'upload' | 'process' | 'download' | 'error';
+  type: 'upload' | 'process' | 'download' | 'error' | 'warning';
   message: string;
   details?: any;
 }

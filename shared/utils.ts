@@ -1,4 +1,4 @@
-import { ALLOWED_EXTENSIONS, MAX_FILE_SIZE, MAX_FILES_PER_SESSION } from './types';
+import { ALLOWED_EXTENSIONS, MAX_FILE_SIZE, MAX_FILES_PER_SESSION, RenameRule } from './types';
 
 export function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
@@ -116,4 +116,52 @@ export function formatDate(date: Date, format: string): string {
     .replace('HH', pad(date.getHours()))
     .replace('mm', pad(date.getMinutes()))
     .replace('ss', pad(date.getSeconds()));
+}
+
+export function createDefaultRule(type: RenameRule['type']): RenameRule {
+  const base = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    enabled: true,
+  };
+
+  switch (type) {
+    case 'prefix':
+      return { ...base, type, config: { value: '' } };
+    case 'suffix':
+      return { ...base, type, config: { value: '' } };
+    case 'sequence':
+      return {
+        ...base,
+        type,
+        config: {
+          start: 1,
+          step: 1,
+          padLength: 3,
+          position: 'suffix',
+          separator: '_',
+        },
+      };
+    case 'regex':
+      return {
+        ...base,
+        type,
+        config: {
+          pattern: '',
+          replacement: '',
+          flags: 'g',
+        },
+      };
+    case 'timestamp':
+      return {
+        ...base,
+        type,
+        config: {
+          format: 'YYYYMMDD_HHmmss',
+          position: 'prefix',
+          separator: '_',
+        },
+      };
+    case 'extension':
+      return { ...base, type, config: { value: '' } };
+  }
 }

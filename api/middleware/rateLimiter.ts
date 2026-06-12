@@ -1,8 +1,10 @@
 import rateLimit from 'express-rate-limit';
+import type { Request } from 'express';
 
 export const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 60,
+  max: 300,
+  skip: (req: Request) => req.path.startsWith('/api/upload/'),
   message: {
     success: false,
     error: '请求过于频繁，请稍后再试',
@@ -14,7 +16,7 @@ export const generalLimiter = rateLimit({
 
 export const uploadLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 300,
+  max: 2000,
   message: {
     success: false,
     error: '上传请求过于频繁，请稍后再试',
@@ -26,7 +28,7 @@ export const uploadLimiter = rateLimit({
 
 export const processLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
-  max: 10,
+  max: 50,
   message: {
     success: false,
     error: '处理请求过于频繁，请稍后再试',

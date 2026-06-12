@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { RenameRule, PreviewResultItem } from '../../shared/types';
 import { preview } from '../services/api';
 import { useFileStore } from '../store/useFileStore';
-import { createDefaultRule } from '../../api/services/ruleService';
+import { createDefaultRule } from '../../shared/utils';
 
 export function useRuleEngine() {
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);

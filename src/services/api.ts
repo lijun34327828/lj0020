@@ -28,7 +28,7 @@ export async function uploadChunk(
   fileName: string,
   fileSize: number,
   chunk: Blob
-): Promise<{ success: boolean; merged?: boolean; message?: string }> {
+): Promise<{ success: boolean; merged?: boolean; message?: string; rateLimited?: boolean; statusCode?: number }> {
   const formData = new FormData();
   formData.append('sessionId', sessionId);
   formData.append('fileId', fileId);
@@ -43,7 +43,12 @@ export async function uploadChunk(
     body: formData,
   });
 
-  return res.json();
+  const data = await res.json();
+  return {
+    ...data,
+    rateLimited: res.status === 429,
+    statusCode: res.status,
+  };
 }
 
 export async function preview(
@@ -102,6 +107,8 @@ export async function deleteSession(sessionId: string): Promise<void> {
   }
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function uploadFileWithChunks(
   sessionId: string,
   file: File,
@@ -109,31 +116,64 @@ export async function uploadFileWithChunks(
 ): Promise<boolean> {
   const fileId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+  const MAX_RETRIES = 10;
+  const CHUNK_INTERVAL_MS = 15;
+
+  let uploadedChunks = 0;
 
   for (let i = 0; i < totalChunks; i++) {
     const start = i * CHUNK_SIZE;
     const end = Math.min(start + CHUNK_SIZE, file.size);
     const chunk = file.slice(start, end);
 
-    const result = await uploadChunk(
-      sessionId,
-      fileId,
-      i,
-      totalChunks,
-      file.name,
-      file.size,
-      chunk
-    );
+    let retries = 0;
+    let success = false;
 
-    const progress = Math.round(((i + 1) / totalChunks) * 100);
-    onProgress(progress);
+    while (retries < MAX_RETRIES) {
+      try {
+        const result = await uploadChunk(
+          sessionId,
+          fileId,
+          i,
+          totalChunks,
+          file.name,
+          file.size,
+          chunk
+        );
 
-    if (!result.success) {
-      throw new Error(result.message || '上传失败');
+        if (result.success) {
+          uploadedChunks++;
+          const progress = Math.round((uploadedChunks / totalChunks) * 100);
+          onProgress(progress);
+
+          if (result.merged) {
+            return true;
+          }
+
+          success = true;
+          break;
+        } else if (result.rateLimited) {
+          retries++;
+          const backoff = Math.min(200 * Math.pow(2, retries), 5000);
+          await sleep(backoff);
+        } else {
+          retries++;
+          const backoff = Math.min(300 * retries, 3000);
+          await sleep(backoff);
+        }
+      } catch (e) {
+        retries++;
+        const backoff = Math.min(300 * retries, 3000);
+        await sleep(backoff);
+      }
     }
 
-    if (result.merged) {
-      return true;
+    if (!success) {
+      throw new Error(`分片 ${i + 1}/${totalChunks} 上传失败，已重试 ${MAX_RETRIES} 次`);
+    }
+
+    if (i < totalChunks - 1) {
+      await sleep(CHUNK_INTERVAL_MS);
     }
   }
 
